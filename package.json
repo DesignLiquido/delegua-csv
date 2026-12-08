@@ -1,6 +1,6 @@
 {
   "name": "@designliquido/delegua-csv",
-  "version": "0.0.3",
+  "version": "0.1.0",
   "description": "Biblioteca CSV para Delégua.",
   "main": "index.js",
   "types": "index.d.ts",
