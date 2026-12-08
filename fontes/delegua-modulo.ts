@@ -1,8 +1,28 @@
-import { textoParaObjetoCsv, objetoCsvParaTexto, vetorDicionariosParaCsv } from './csv';
+import { vetorDicionariosParaCsv } from './csv';
+import {
+    escreverCsvNoCaminho,
+    lerCsvDoCaminho,
+    liberar,
+    obterCelula,
+    tabelaCsvParaTexto,
+    textoParaTabelaCsv,
+    totalColunas,
+    totalLinhas,
+} from './modulo-llvm';
+
+/**
+ * Tabela CSV: no node, um vetor de vetores (ou de dicionários); publicada como `opaco:csv`, o tipo da
+ * realização llvm. O separador publicado é o da realização llvm (código do caractere); o node também
+ * aceita, no mesmo argumento, um dicionário de opções.
+ */
+const argumentoTabela = (nome: string) => ({ nome, tipo: 'qualquer', tipoPublicado: 'opaco:csv' });
+const argumentoSeparador = { nome: 'separador', tipo: 'qualquer', tipoPublicado: 'inteiro' };
 
 const definicaoTextoParaObjetoCsv = {
     tipoRetorno: 'qualquer',
-    funcao: textoParaObjetoCsv,
+    tipoRetornoPublicado: 'opaco:csv',
+    funcao: textoParaTabelaCsv,
+    argumentosPublicados: [{ nome: 'texto', tipo: 'texto' }, { nome: 'separador', tipo: 'inteiro' }],
     argumentos: [
         {
             nome: 'texto',
@@ -14,11 +34,12 @@ const definicaoTextoParaObjetoCsv = {
         }
     ],
     documentacao:
-        '# `csv.textoParaObjetoCsv(texto, opcoes?)`\n\n' +
+        '# `csv.textoParaObjetoCsv(texto, separador)`\n\n' +
         'Converte um texto CSV em uma tabela (vetor de vetores) ou uma lista de registros (vetor de dicionários).\n\n' +
         '## Parâmetros\n\n' +
         '- `texto`: O texto CSV a ser analisado.\n' +
-        '- `opcoes` (opcional): Dicionário com opções de análise.\n' +
+        '- `separador`: Código do caractere separador (44 para `,`, 59 para `;`), como na realização llvm.\n' +
+        '  No node, também pode ser um dicionário com opções de análise:\n' +
         '  - `delimitador`: Caractere delimitador (padrão: `,`).\n' +
         '  - `aspas`: Caractere de aspas (padrão: `"`).\n' +
         '  - `quebraLinha`: Caractere de quebra de linha (padrão: `\\n`).\n' +
@@ -41,7 +62,8 @@ const definicaoTextoParaObjetoCsv = {
 
 const definicaoObjetoCsvParaTexto = {
     tipoRetorno: 'texto',
-    funcao: objetoCsvParaTexto,
+    funcao: tabelaCsvParaTexto,
+    argumentosPublicados: [{ nome: 'tabela', tipo: 'opaco:csv' }, { nome: 'separador', tipo: 'inteiro' }],
     argumentos: [
         {
             nome: 'linhas',
@@ -53,11 +75,12 @@ const definicaoObjetoCsvParaTexto = {
         }
     ],
     documentacao:
-        '# `csv.objetoCsvParaTexto(linhas, opcoes?)`\n\n' +
+        '# `csv.objetoCsvParaTexto(tabela, separador)`\n\n' +
         'Converte uma tabela (vetor de vetores) em um texto CSV.\n\n' +
         '## Parâmetros\n\n' +
-        '- `linhas`: A tabela (vetor de vetores) a ser convertida.\n' +
-        '- `opcoes` (opcional): Dicionário com opções de serialização.\n' +
+        '- `tabela`: A tabela (vetor de vetores) a ser convertida.\n' +
+        '- `separador`: Código do caractere separador (44 para `,`, 59 para `;`), como na realização llvm.\n' +
+        '  No node, também pode ser um dicionário com opções de serialização:\n' +
         '  - `delimitador`: Caractere delimitador (padrão: `,`).\n' +
         '  - `aspas`: Caractere de aspas (padrão: `"`).\n' +
         '  - `quebraLinha`: Caractere de quebra de linha (padrão: `\\n`).\n\n' +
@@ -136,5 +159,44 @@ const definicaoVetorDicionariosParaCsv = {
 export const DeleguaModuloCsv = {
     textoParaObjetoCsv: definicaoTextoParaObjetoCsv,
     objetoCsvParaTexto: definicaoObjetoCsvParaTexto,
-    vetorDicionariosParaCsv: definicaoVetorDicionariosParaCsv
+    vetorDicionariosParaCsv: definicaoVetorDicionariosParaCsv,
+
+    // Mesma interface da realização llvm.
+    lerCsv: {
+        tipoRetorno: 'qualquer',
+        tipoRetornoPublicado: 'opaco:csv',
+        funcao: lerCsvDoCaminho,
+        argumentos: [{ nome: 'caminho', tipo: 'texto' }, argumentoSeparador],
+        documentacao: 'Lê o arquivo CSV do caminho informado, ou `nulo` se ele não puder ser lido.'
+    },
+    escreverCsv: {
+        tipoRetorno: 'vazio',
+        funcao: escreverCsvNoCaminho,
+        argumentos: [{ nome: 'caminho', tipo: 'texto' }, argumentoTabela('tabela'), argumentoSeparador],
+        documentacao: 'Escreve a tabela no arquivo CSV do caminho informado.'
+    },
+    totalLinhas: {
+        tipoRetorno: 'inteiro',
+        funcao: totalLinhas,
+        argumentos: [argumentoTabela('tabela')],
+        documentacao: 'Número de linhas da tabela.'
+    },
+    totalColunas: {
+        tipoRetorno: 'inteiro',
+        funcao: totalColunas,
+        argumentos: [argumentoTabela('tabela')],
+        documentacao: 'Número de colunas da tabela.'
+    },
+    obterCelula: {
+        tipoRetorno: 'texto',
+        funcao: obterCelula,
+        argumentos: [argumentoTabela('tabela'), { nome: 'linha', tipo: 'inteiro' }, { nome: 'coluna', tipo: 'inteiro' }],
+        documentacao: 'Texto da célula na linha e coluna informadas (a partir de 0), ou `nulo` fora dos limites.'
+    },
+    liberar: {
+        tipoRetorno: 'vazio',
+        funcao: liberar,
+        argumentos: [argumentoTabela('tabela')],
+        documentacao: 'Libera a tabela antes do fim do seu ciclo de vida.'
+    }
 };
